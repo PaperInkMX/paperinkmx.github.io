@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Estadísticas · PaperInkMX</title>
+  <style>
+    :root { --bg:#FAF5EE; --card:#fff; --espresso:#2C1810; --ink:#1E140F; --muted:#5A4940; --accent:#B85D32; --border:#E2D6C8; }
+    * { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); padding:20px 16px 40px; }
+    .wrap { max-width:480px; margin:0 auto; }
+    .total-card { background:linear-gradient(145deg,#2C1810,#4A281A); color:#FAF5EE; border-radius:22px; padding:26px 20px; text-align:center; margin-bottom:16px; }
+    .label { font-size:13px; color:#EEDCC9; margin-bottom:6px; }
+    .big { font-size:48px; font-weight:800; line-height:1.1; }
+    .sub { font-size:12px; color:#DFCBB7; margin-top:8px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:18px; padding:18px; margin-top:12px; }
+    .row { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+    .tag { font-weight:700; color:var(--espresso); font-size:15px; }
+    .date { font-size:12px; color:var(--muted); margin-top:2px; }
+    .count { background:#FCE4D6; color:#4A1D08; font-weight:800; font-size:16px; padding:6px 12px; border-radius:999px; white-space:nowrap; }
+    .btn { display:block; width:100%; margin-top:14px; padding:12px; border:0; border-radius:12px; background:var(--accent); color:#fff; font-weight:700; font-size:14px; cursor:pointer; }
+    .msg { text-align:center; color:var(--muted); font-size:14px; padding:14px 0; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="total-card">
+      <div class="label">Descargas totales de PaperInkMX.apk</div>
+      <div class="big" id="total">—</div>
+      <div class="sub" id="updated">Consultando GitHub…</div>
+    </section>
+
+    <div id="list"><p class="msg">Cargando versiones…</p></div>
+    <button class="btn" id="refresh" type="button">Actualizar datos</button>
+  </main>
+
+  <script>
+    const API = "https://api.github.com/repos/PaperInkMX/app/releases";
+    const totalEl = document.getElementById("total");
+    const updatedEl = document.getElementById("updated");
+    const listEl = document.getElementById("list");
+
+    async function load() {
+      updatedEl.textContent = "Consultando GitHub…";
+      listEl.replaceChildren();
+      try {
+        const res = await fetch(API, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const releases = await res.json();
+        if (!Array.isArray(releases) || releases.length === 0) {
+          totalEl.textContent = "0";
+          const p = document.createElement("p");
+          p.className = "msg";
+          p.textContent = "Todavía no hay versiones publicadas en PaperInkMX/app.";
+          listEl.appendChild(p);
+          updatedEl.textContent = "Sin versiones aún";
+          return;
+        }
+        let grandTotal = 0;
+        for (const rel of releases) {
+          const assets = (rel.assets || []).filter(a => a.name.toLowerCase().endsWith(".apk"));
+          const dl = assets.reduce((s, a) => s + (a.download_count || 0), 0);
+          grandTotal += dl;
+
+          const card = document.createElement("div");
+          card.className = "card";
+          const row = document.createElement("div");
+          row.className = "row";
+
+          const left = document.createElement("div");
+          const tag = document.createElement("div");
+          tag.className = "tag";
+          tag.textContent = rel.name || rel.tag_name;
+          const date = document.createElement("div");
+          date.className = "date";
+          const d = rel.published_at ? new Date(rel.published_at).toLocaleDateString("es-MX") : "";
+          date.textContent = rel.tag_name + (d ? " · " + d : "");
+          left.appendChild(tag);
+          left.appendChild(date);
+
+          const badge = document.createElement("div");
+          badge.className = "count";
+          badge.textContent = dl.toLocaleString("es-MX") + (dl === 1 ? " descarga" : " descargas");
+
+          row.appendChild(left);
+          row.appendChild(badge);
+          card.appendChild(row);
+          listEl.appendChild(card);
+        }
+        totalEl.textContent = grandTotal.toLocaleString("es-MX");
+        updatedEl.textContent = "Actualizado: " + new Date().toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit" });
+      } catch (err) {
+        totalEl.textContent = "!";
+        updatedEl.textContent = "No se pudo consultar en este momento.";
+        const p = document.createElement("p");
+        p.className = "msg";
+        p.textContent = "Verifica que el repositorio PaperInkMX/app sea público e intenta en un minuto.";
+        listEl.appendChild(p);
+      }
+    }
+    document.getElementById("refresh").addEventListener("click", load);
+    load();
+  </script>
+</body>
+</html>
